@@ -22,6 +22,7 @@
         :blockWidth="blockWidth"
         :blockHeight="blockHeight"
         :blockVariant="blockVariant"
+        :customProps="customProps"
         ref="canvasEditor"
       />
     </div>
@@ -31,9 +32,11 @@
       :blockWidth="blockWidth"
       :blockHeight="blockHeight"
       :blockVariant="blockVariant"
+      :customProps="customProps"
       @update-block-width="blockWidth = $event"
       @update-block-height="blockHeight = $event"
       @update-block-variant="blockVariant = $event"
+      @update-custom-props="updateCustomProps"
     />
   </div>
 </template>
@@ -51,7 +54,12 @@ const gridRows = ref(40);
 const blockWidth = ref(1);
 const blockHeight = ref(1);
 const blockVariant = ref('grass');
+const customProps = ref({ portalTarget: 1 });
 const canvasEditor = ref(null);
+
+const updateCustomProps = (key, value) => {
+  customProps.value = { ...customProps.value, [key]: value };
+};
 
 const exportLevel = () => {
   if (canvasEditor.value) {

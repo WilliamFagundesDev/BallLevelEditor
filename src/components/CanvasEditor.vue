@@ -20,7 +20,10 @@
           width: ((obj.w || 1) * gridSize) + 'px',
           height: ((obj.h || 1) * gridSize) + 'px'
         }"
-      ></div>
+      >
+        <!-- For Portal, show ID -->
+        <span v-if="obj.type === 'portal'" class="portal-id">{{ obj.portalTarget }}</span>
+      </div>
     </div>
   </main>
 </template>
@@ -30,11 +33,12 @@ import { ref, computed } from 'vue';
 
 const props = defineProps({
   selectedTool: String,
-  cols: { type: Number, default: 60 },
-  rows: { type: Number, default: 40 },
+  cols: { type: Number, default: 80 },
+  rows: { type: Number, default: 20 },
   blockWidth: { type: Number, default: 1 },
   blockHeight: { type: Number, default: 1 },
-  blockVariant: { type: String, default: 'grass' }
+  blockVariant: { type: String, default: 'grass' },
+  customProps: { type: Object, default: () => ({}) }
 });
 
 const containerRef = ref(null);
@@ -64,20 +68,34 @@ const getCellCoords = (e) => {
 const handleAction = (x, y) => {
   if (x < 0 || x >= props.cols || y < 0 || y >= props.rows) return;
 
-  const existingIndex = objects.value.findIndex(o => o.x === x && o.y === y);
-  
   if (props.selectedTool === 'eraser') {
-    if (existingIndex !== -1) {
-      objects.value.splice(existingIndex, 1);
-    }
+    // Find ALL objects that overlap with the clicked cell (x, y)
+    const overlappingIndices = objects.value
+      .map((o, index) => {
+        const overlapX = x >= o.x && x < o.x + (o.w || 1);
+        const overlapY = y >= o.y && y < o.y + (o.h || 1);
+        return (overlapX && overlapY) ? index : -1;
+      })
+      .filter(index => index !== -1)
+      .reverse(); // Reverse to remove from end without affecting earlier indices
+
+    overlappingIndices.forEach(index => {
+      objects.value.splice(index, 1);
+    });
   } else if (props.selectedTool !== 'cursor') {
     let w = props.blockWidth;
     let h = props.blockHeight;
     
-    // Force enemies to be at least 2x2
+    const unresizeable = ['spawn', 'flag', 'coin', 'star', 'portal'];
+    if (unresizeable.includes(props.selectedTool)) {
+      w = 1;
+      h = 1;
+    }
+    
+    // Force enemies to be 2x2
     if (props.selectedTool.startsWith('enemy')) {
-      w = Math.max(2, props.blockWidth);
-      h = Math.max(2, props.blockHeight);
+      w = 2;
+      h = 2;
     }
 
     const newObj = {
@@ -89,6 +107,10 @@ const handleAction = (x, y) => {
       h,
       variant: props.selectedTool === 'solid' ? props.blockVariant : null
     };
+
+    if (props.selectedTool === 'portal') {
+      newObj.portalTarget = props.customProps.portalTarget;
+    }
     
     if (props.selectedTool === 'spawn') {
       const spawnIndex = objects.value.findIndex(o => o.type === 'spawn');
@@ -99,11 +121,25 @@ const handleAction = (x, y) => {
       if(flagIndex !== -1) objects.value.splice(flagIndex, 1);
     }
 
-    if (existingIndex !== -1) {
-      objects.value[existingIndex] = newObj;
-    } else {
-      objects.value.push(newObj);
-    }
+    // Remove ALL objects that overlap with the NEW object's area
+    const newObjIndices = objects.value
+      .map((o, index) => {
+        // Two rectangles overlap if they are not completely to the left, right, top, or bottom of each other
+        const noOverlap = 
+          o.x >= x + w || 
+          o.x + (o.w || 1) <= x || 
+          o.y >= y + h || 
+          o.y + (o.h || 1) <= y;
+        return noOverlap ? -1 : index;
+      })
+      .filter(index => index !== -1)
+      .reverse();
+
+    newObjIndices.forEach(index => {
+      objects.value.splice(index, 1);
+    });
+
+    objects.value.push(newObj);
   }
 };
 
@@ -133,21 +169,26 @@ const generateJSON = () => {
       height: (obj.h || 1) * gridSize
     };
     if (obj.variant) data.variant = obj.variant;
+    if (obj.portalTarget) data.portalTarget = obj.portalTarget;
     return data;
   });
 };
 
 const importJSON = (jsonArray) => {
   if (!Array.isArray(jsonArray)) return;
-  objects.value = jsonArray.map(obj => ({
-    id: `${obj.x / gridSize}-${obj.y / gridSize}-${Date.now()}-${Math.random()}`,
-    type: obj.type,
-    x: obj.x / gridSize,
-    y: obj.y / gridSize,
-    w: obj.width / gridSize,
-    h: obj.height / gridSize,
-    variant: obj.variant || (obj.type === 'solid' ? 'grass' : null)
-  }));
+  objects.value = jsonArray.map(obj => {
+    const newObj = {
+      id: `${obj.x / gridSize}-${obj.y / gridSize}-${Date.now()}-${Math.random()}`,
+      type: obj.type,
+      x: obj.x / gridSize,
+      y: obj.y / gridSize,
+      w: obj.width / gridSize,
+      h: obj.height / gridSize,
+      variant: obj.variant || (obj.type === 'solid' ? 'grass' : null)
+    };
+    if (obj.portalTarget) newObj.portalTarget = obj.portalTarget;
+    return newObj;
+  });
 };
 
 defineExpose({ generateJSON, importJSON });
@@ -157,11 +198,10 @@ defineExpose({ generateJSON, importJSON });
 .canvas-container {
   flex-grow: 1;
   overflow: auto;
+  min-width: 0;
+  min-height: 0;
   background: radial-gradient(circle at center, #1a1e28 0%, #0f1115 100%);
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
-  padding: 40px;
+  display: block;
 }
 
 .canvas-grid {
@@ -170,11 +210,15 @@ defineExpose({ generateJSON, importJSON });
   border: 1px solid var(--grid-line);
   box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
   cursor: crosshair;
+  margin: 40px;
 }
 
 .grid-object {
   position: absolute;
   box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .solid {
@@ -182,68 +226,130 @@ defineExpose({ generateJSON, importJSON });
 }
 
 .variant-grass {
-  background-color: #9c88ff;
-  border-top: 6px solid #4cd137;
+  background-image: url('../assets/svg/entities/ground.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
 }
 
 .variant-stone {
-  background-color: #7f8c8d;
-  border-top: 6px solid #95a5a6;
+  background-image: url('../assets/svg/entities/ground_stone.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
 }
 
 .variant-wood {
-  background-color: #d35400;
-  border: 1px solid #e67e22;
+  background-image: url('../assets/svg/entities/ground_wood.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
 }
 
 .variant-brick {
-  background-color: #c0392b;
-  background-image: linear-gradient(335deg, rgba(255,255,255,0.1) 1px, transparent 1px);
+  background-image: url('../assets/svg/entities/ground_brick.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
 }
 
 .moving {
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
-  border: 1px solid #1d4ed8;
-  animation: pulseMove 2s infinite alternate;
+  background-image: url('../assets/svg/entities/pushable_box.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
 }
 
 .bouncy {
-  background-color: #ff9ff3;
-  border-top: 6px solid #f368e0;
-  border-bottom: 1px solid #f368e0;
-  border-left: 1px solid #f368e0;
-  border-right: 1px solid #f368e0;
+  background-image: url('../assets/svg/entities/bouncy.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
 }
 
 .ice {
-  background-color: #48dbfb;
-  border-top: 6px solid #0abde3;
-  border-bottom: 1px solid #0abde3;
-  border-left: 1px solid #0abde3;
-  border-right: 1px solid #0abde3;
+  background-image: url('../assets/svg/entities/ice.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
+}
+
+/* Novos blocos especiais */
+.sand {
+  background-image: url('../assets/svg/entities/sand.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
+}
+
+.sticky {
+  background-image: url('../assets/svg/entities/sticky.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
+}
+
+.gravity {
+  background-image: url('../assets/svg/entities/gravity.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
+}
+
+.lava {
+  background-image: url('../assets/svg/entities/lava.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
+}
+
+.spike {
+  background-image: url('../assets/svg/entities/spike.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
+}
+
+.portal {
+  background-image: url('../assets/svg/entities/portal.svg');
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-color: transparent;
+  border: none;
+  animation: portalSpin 4s linear infinite;
+}
+.portal-id {
+  color: white;
+  font-weight: bold;
+  z-index: 10;
+  text-shadow: 1px 1px 2px black;
+  font-size: 14px;
+  position: absolute;
 }
 
 .enemy, .enemy_chaser, .enemy_smart, .enemy_shooter {
-  border-radius: 20%;
-  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.2);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-color: transparent;
+  border: none;
 }
 
-.enemy { background: linear-gradient(135deg, #ef4444, #dc2626); }
-.enemy_chaser { background: linear-gradient(135deg, #ff6b6b, #ff4757); }
-.enemy_smart { background: linear-gradient(135deg, #5f27cd, #341f97); }
-.enemy_shooter { background: linear-gradient(135deg, #222f3e, #102235); }
-
-.enemy::after, .enemy_chaser::after, .enemy_smart::after, .enemy_shooter::after {
-  content: '><';
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  color: white;
-  font-size: 10px;
-  font-weight: bold;
-  width: 100%;
-  height: 100%;
-}
+.enemy { background-image: url('../assets/svg/entities/enemy_square.svg'); }
+.enemy_chaser { background-image: url('../assets/svg/entities/enemy_chaser.svg'); }
+.enemy_smart { background-image: url('../assets/svg/entities/enemy_smart.svg'); }
+.enemy_shooter { background-image: url('../assets/svg/entities/enemy_shooter.svg'); }
 
 .coin {
   background: radial-gradient(circle at 30% 30%, #fbbf24, #d97706);
@@ -253,9 +359,11 @@ defineExpose({ generateJSON, importJSON });
 }
 
 .star {
-  background: #feca57;
-  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
-  transform: scale(0.8);
+  background-image: url('../assets/svg/entities/star.svg');
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-color: transparent;
+  border: none;
 }
 
 .spawn {
@@ -277,18 +385,20 @@ defineExpose({ generateJSON, importJSON });
 }
 
 .flag {
-  background: repeating-linear-gradient(
-    45deg,
-    #ffffff,
-    #ffffff 5px,
-    #000000 5px,
-    #000000 10px
-  );
-  border: 1px solid white;
+  background-image: url('../assets/svg/entities/flag.svg');
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-color: transparent;
+  border: none;
 }
 
-@keyframes pulseMove {
+
+@keyframes portalSpin {
+  100% { transform: rotate(360deg); }
+}
+@keyframes lavaWave {
   0% { opacity: 0.8; }
-  100% { opacity: 1; box-shadow: 0 0 8px #3b82f6; }
+  50% { opacity: 1; }
+  100% { opacity: 0.8; }
 }
 </style>

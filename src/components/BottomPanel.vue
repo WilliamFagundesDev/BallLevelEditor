@@ -33,6 +33,19 @@
           </label>
         </div>
       </div>
+
+      <!-- Portal Settings -->
+      <div class="property-group" v-if="selectedTool === 'portal'">
+        <label>Conexão (Cor/ID):</label>
+        <div class="size-inputs">
+          <label>
+            ID do Portal:
+            <input type="number" :value="customProps.portalTarget" @change="$emit('update-custom-props', 'portalTarget', parseInt($event.target.value))" min="1" max="100" />
+          </label>
+        </div>
+        <span class="portal-help">Portais com o mesmo ID estarão conectados.</span>
+      </div>
+
     </div>
   </footer>
 </template>
@@ -44,10 +57,11 @@ const props = defineProps({
   selectedTool: String,
   blockWidth: Number,
   blockHeight: Number,
-  blockVariant: String
+  blockVariant: String,
+  customProps: { type: Object, default: () => ({}) }
 });
 
-const emit = defineEmits(['update-block-width', 'update-block-height', 'update-block-variant']);
+const emit = defineEmits(['update-block-width', 'update-block-height', 'update-block-variant', 'update-custom-props']);
 
 const solidVariants = [
   { id: 'grass', name: 'Grama' },
@@ -61,6 +75,12 @@ const toolNames = {
   moving: 'Bloco Empurrável',
   bouncy: 'Bloco Elástico',
   ice: 'Bloco de Gelo',
+  sand: 'Bloco de Areia',
+  sticky: 'Bloco Grudento',
+  gravity: 'Bloco de Gravidade',
+  lava: 'Lava',
+  spike: 'Espinhos',
+  portal: 'Portal',
   enemy: 'Inimigo Básico',
   enemy_chaser: 'Inimigo Perseguidor',
   enemy_smart: 'Inimigo Inteligente',
@@ -70,13 +90,13 @@ const toolNames = {
 const toolName = computed(() => toolNames[props.selectedTool] || props.selectedTool);
 
 const showPanel = computed(() => {
-  return props.selectedTool === 'solid' || props.selectedTool === 'moving' || 
-         props.selectedTool === 'bouncy' || props.selectedTool === 'ice';
+  const resizeableOrConfigurable = ['solid', 'moving', 'bouncy', 'ice', 'sand', 'sticky', 'gravity', 'lava', 'spike', 'portal'];
+  return resizeableOrConfigurable.includes(props.selectedTool);
 });
 
 const canResize = computed(() => {
-  return props.selectedTool === 'solid' || props.selectedTool === 'moving' || 
-         props.selectedTool === 'bouncy' || props.selectedTool === 'ice';
+  const resizeable = ['solid', 'moving', 'bouncy', 'ice', 'sand', 'sticky', 'gravity', 'lava', 'spike'];
+  return resizeable.includes(props.selectedTool);
 });
 </script>
 
@@ -171,5 +191,11 @@ h3 {
   border: 1px solid var(--border-color);
   background: rgba(0, 0, 0, 0.2);
   color: white;
+}
+.portal-help {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  font-style: italic;
+  margin-left: 12px;
 }
 </style>
