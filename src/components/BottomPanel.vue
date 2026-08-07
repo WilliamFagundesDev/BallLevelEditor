@@ -46,6 +46,25 @@
         <span class="portal-help">Portais com o mesmo ID estarão conectados.</span>
       </div>
 
+      <!-- Background Settings -->
+      <div class="property-group" v-if="bgSettings && bgSettings.image && selectedTool === 'background'">
+        <label>Alinhamento do Fundo:</label>
+        <div class="size-inputs">
+          <label>
+            X (Dir/Esq):
+            <input type="number" :value="bgSettings.offsetX" @change="$emit('update-bg-settings', 'offsetX', parseInt($event.target.value) || 0)" />
+          </label>
+          <label>
+            Y (Cima/Baixo):
+            <input type="number" :value="bgSettings.offsetY" @change="$emit('update-bg-settings', 'offsetY', parseInt($event.target.value) || 0)" />
+          </label>
+          <label>
+            Escala (%):
+            <input type="number" :value="bgSettings.scale" @change="$emit('update-bg-settings', 'scale', parseInt($event.target.value) || 100)" min="10" max="1000" />
+          </label>
+        </div>
+      </div>
+
     </div>
   </footer>
 </template>
@@ -58,10 +77,11 @@ const props = defineProps({
   blockWidth: Number,
   blockHeight: Number,
   blockVariant: String,
-  customProps: { type: Object, default: () => ({}) }
+  customProps: { type: Object, default: () => ({}) },
+  bgSettings: { type: Object, default: () => ({}) }
 });
 
-const emit = defineEmits(['update-block-width', 'update-block-height', 'update-block-variant', 'update-custom-props']);
+const emit = defineEmits(['update-block-width', 'update-block-height', 'update-block-variant', 'update-custom-props', 'update-bg-settings']);
 
 const solidVariants = [
   { id: 'grass', name: 'Grama' },
@@ -72,26 +92,37 @@ const solidVariants = [
 
 const toolNames = {
   solid: 'Bloco Sólido',
+  eraser: 'Borracha',
+  cursor: 'Cursor',
   moving: 'Bloco Empurrável',
   bouncy: 'Bloco Elástico',
   ice: 'Bloco de Gelo',
-  sand: 'Bloco de Areia',
-  sticky: 'Bloco Grudento',
-  gravity: 'Bloco de Gravidade',
+  sand: 'Areia Que Cai',
+  sticky: 'Bloco Pegajoso',
+  gravity: 'Muda Gravidade',
   lava: 'Lava',
   spike: 'Espinhos',
   portal: 'Portal',
-  enemy: 'Inimigo Básico',
+  spawn: 'Nascimento (Player)',
+  flag: 'Bandeira (Fim)',
+  enemy: 'Inimigo Simples',
   enemy_chaser: 'Inimigo Perseguidor',
   enemy_smart: 'Inimigo Inteligente',
-  enemy_shooter: 'Inimigo Atirador'
+  enemy_shooter: 'Inimigo Atirador',
+  coin: 'Moeda',
+  star: 'Estrela'
 };
 
-const toolName = computed(() => toolNames[props.selectedTool] || props.selectedTool);
+const toolName = computed(() => {
+  if (props.bgSettings && props.bgSettings.image) {
+     return `${toolNames[props.selectedTool] || props.selectedTool} | Configuração de Cenário Ativa`;
+  }
+  return toolNames[props.selectedTool] || props.selectedTool;
+});
 
 const showPanel = computed(() => {
   const resizeableOrConfigurable = ['solid', 'moving', 'bouncy', 'ice', 'sand', 'sticky', 'gravity', 'lava', 'spike', 'portal'];
-  return resizeableOrConfigurable.includes(props.selectedTool);
+  return resizeableOrConfigurable.includes(props.selectedTool) || (props.bgSettings && props.bgSettings.image);
 });
 
 const canResize = computed(() => {

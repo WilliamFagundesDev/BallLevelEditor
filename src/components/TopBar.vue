@@ -20,6 +20,10 @@
         Importar JSON
       </button>
       <input type="file" ref="fileInput" accept=".json" style="display: none" @change="handleFileUpload" />
+      <button class="action-btn" @click="triggerBgInput" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid #a855f7;">
+        Upload Fundo
+      </button>
+      <input type="file" ref="bgInput" accept="image/png, image/jpeg" style="display: none" @change="handleBgUpload" />
       <button class="action-btn export" @click="$emit('export-json')">
         Exportar JSON
       </button>
@@ -35,10 +39,12 @@ const props = defineProps({
   rows: Number
 });
 
-const emit = defineEmits(['export-json', 'import-json', 'update-cols', 'update-rows']);
+const emit = defineEmits(['export-json', 'import-json', 'update-cols', 'update-rows', 'update-background']);
 const fileInput = ref(null);
+const bgInput = ref(null);
 
 const triggerFileInput = () => { fileInput.value.click(); };
+const triggerBgInput = () => { bgInput.value.click(); };
 
 const handleFileUpload = (e) => {
   const file = e.target.files[0];
@@ -53,6 +59,24 @@ const handleFileUpload = (e) => {
     }
   };
   reader.readAsText(file);
+  e.target.value = null;
+};
+
+const handleBgUpload = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  
+  if (file.size > 6 * 1024 * 1024) {
+    alert("O arquivo de imagem excede o limite de 6MB!");
+    e.target.value = null;
+    return;
+  }
+  
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    emit('update-background', e.target.result);
+  };
+  reader.readAsDataURL(file);
   e.target.value = null;
 };
 </script>
@@ -98,6 +122,11 @@ const handleFileUpload = (e) => {
   border: 1px solid var(--border-color);
   background: rgba(0, 0, 0, 0.2);
   color: white;
+}
+.grid-settings input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .actions-group {

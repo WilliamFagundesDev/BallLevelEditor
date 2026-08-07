@@ -1,5 +1,5 @@
 <template>
-  <main class="canvas-container" ref="containerRef">
+  <main class="canvas-container" ref="containerRef" :style="containerStyle">
     <div 
       class="canvas-grid" 
       :style="gridStyle"
@@ -16,15 +16,18 @@
         :class="[obj.type, obj.variant ? `variant-${obj.variant}` : '']"
         :style="{
           left: (obj.x * gridSize) + 'px',
-          top: (obj.y * gridSize) + 'px',
-          width: ((obj.w || 1) * gridSize) + 'px',
-          height: ((obj.h || 1) * gridSize) + 'px'
+          top: (obj.y * gridSize) - (obj.type === 'flag' ? (100 - gridSize) : 0) + 'px',
+          width: (obj.type === 'flag' ? 60 : (obj.w || 1) * gridSize) + 'px',
+          height: (obj.type === 'flag' ? 100 : (obj.h || 1) * gridSize) + 'px'
         }"
       >
         <!-- For Portal, show ID -->
         <span v-if="obj.type === 'portal'" class="portal-id">{{ obj.portalTarget }}</span>
       </div>
     </div>
+    
+    <!-- Dica flutuante -->
+    <div class="hint-overlay">Dica: <b>ALT + Clique</b> em um bloco para cloná-lo (Conta-gotas) | <b>Del</b> para apagar bloco no mouse</div>
   </main>
 </template>
 
@@ -38,15 +41,18 @@ const props = defineProps({
   blockWidth: { type: Number, default: 1 },
   blockHeight: { type: Number, default: 1 },
   blockVariant: { type: String, default: 'grass' },
-  customProps: { type: Object, default: () => ({}) }
+  customProps: { type: Object, default: () => ({}) },
+  bgSettings: { type: Object, default: () => ({}) }
 });
+
+const emit = defineEmits(['update:selectedTool', 'update:blockVariant']);
 
 const containerRef = ref(null);
 const gridSize = 32;
 
 const isDrawing = ref(false);
-
 const objects = ref([]);
+const hoverCoords = ref({ x: -1, y: -1, isHovering: false });
 
 const gridStyle = computed(() => ({
   width: `${props.cols * gridSize}px`,
@@ -58,14 +64,41 @@ const gridStyle = computed(() => ({
   `
 }));
 
+const containerStyle = computed(() => {
+  if (props.bgSettings && props.bgSettings.image) {
+    return {
+      backgroundImage: `url(${props.bgSettings.image})`,
+      backgroundSize: `${props.bgSettings.scale}%`,
+      backgroundPosition: `${props.bgSettings.offsetX}px ${props.bgSettings.offsetY}px`,
+      backgroundRepeat: 'repeat-x'
+    };
+  }
+  return {};
+});
+
 const getCellCoords = (e) => {
   const rect = e.currentTarget.getBoundingClientRect();
-  const x = Math.floor((e.clientX - rect.left) / gridSize);
-  const y = Math.floor((e.clientY - rect.top) / gridSize);
-  return { x, y };
+  const gridX = Math.floor((e.clientX - rect.left) / gridSize);
+  const gridY = Math.floor((e.clientY - rect.top) / gridSize);
+  return { x: gridX, y: gridY };
 };
 
-const handleAction = (x, y) => {
+const handleAction = (x, y, e = null) => {
+  // Eyedropper shortcut: Alt + Click
+  if (e && e.altKey) {
+    const existingIndex = objects.value.findIndex(o => 
+      x >= o.x && x < o.x + (o.w || 1) &&
+      y >= o.y && y < o.y + (o.h || 1)
+    );
+    if (existingIndex !== -1) {
+      const obj = objects.value[existingIndex];
+      emit('update:selectedTool', obj.type);
+      if (obj.variant) emit('update:blockVariant', obj.variant);
+    }
+    return; // Don't draw if eyedropping
+  }
+
+  if (props.selectedTool === 'cursor' || props.selectedTool === 'background') return;
   if (x < 0 || x >= props.cols || y < 0 || y >= props.rows) return;
 
   if (props.selectedTool === 'eraser') {
@@ -146,18 +179,42 @@ const handleAction = (x, y) => {
 const startDrawing = (e) => {
   isDrawing.value = true;
   const { x, y } = getCellCoords(e);
-  handleAction(x, y);
+  handleAction(x, y, e);
 };
 
 const draw = (e) => {
-  if (!isDrawing.value) return;
   const { x, y } = getCellCoords(e);
-  handleAction(x, y);
+  hoverCoords.value = { x, y, isHovering: true };
+  if (!isDrawing.value) return;
+  handleAction(x, y, e);
 };
 
 const stopDrawing = () => {
   isDrawing.value = false;
+  hoverCoords.value.isHovering = false;
 };
+
+// Handle Delete shortcut
+import { onMounted, onUnmounted } from 'vue';
+const handleKeydown = (e) => {
+  if (hoverCoords.value.isHovering && (e.key === 'Delete' || e.key === 'Backspace')) {
+    const { x, y } = hoverCoords.value;
+    const existingIndex = objects.value.findIndex(o => 
+      x >= o.x && x < o.x + (o.w || 1) &&
+      y >= o.y && y < o.y + (o.h || 1)
+    );
+    if (existingIndex !== -1) {
+      objects.value.splice(existingIndex, 1);
+    }
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown);
+});
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown);
+});
 
 const generateJSON = () => {
   return objects.value.map(obj => {
@@ -191,7 +248,21 @@ const importJSON = (jsonArray) => {
   });
 };
 
-defineExpose({ generateJSON, importJSON });
+const shiftAllObjects = (dx, dy) => {
+  const numDx = Number(dx);
+  const numDy = Number(dy);
+  console.log(`Shifting blocks by dx=${numDx}, dy=${numDy}`);
+  objects.value = objects.value.map(obj => ({
+    ...obj,
+    x: obj.x + numDx,
+    y: obj.y + numDy
+  })).filter(obj => 
+    obj.x >= 0 && obj.x < props.cols &&
+    obj.y >= 0 && obj.y < props.rows
+  );
+};
+
+defineExpose({ generateJSON, importJSON, shiftAllObjects });
 </script>
 
 <style scoped>
@@ -202,6 +273,21 @@ defineExpose({ generateJSON, importJSON });
   min-height: 0;
   background: radial-gradient(circle at center, #1a1e28 0%, #0f1115 100%);
   display: block;
+  position: relative;
+}
+
+.hint-overlay {
+  position: fixed;
+  bottom: 140px;
+  left: 280px;
+  background: rgba(0, 0, 0, 0.7);
+  padding: 8px 16px;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 0.9rem;
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  z-index: 1000;
 }
 
 .canvas-grid {

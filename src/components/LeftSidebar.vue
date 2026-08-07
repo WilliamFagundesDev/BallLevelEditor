@@ -55,7 +55,8 @@ const categorizedTools = [
     name: 'Ferramentas',
     tools: [
       { id: 'cursor', name: 'Cursor', icon: '👆' },
-      { id: 'eraser', name: 'Borracha', icon: '🧹' }
+      { id: 'eraser', name: 'Borracha', icon: '🧹' },
+      { id: 'background', name: 'Fundo', icon: '🖼️' }
     ]
   },
   {
