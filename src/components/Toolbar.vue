@@ -96,18 +96,23 @@ const handleFileUpload = (e) => {
 const tools = [
   { id: 'cursor', name: 'Cursor', icon: '👆' },
   { id: 'solid', name: 'Bloco Sólido', icon: '🧱' },
-  { id: 'moving', name: 'Bloco Móvel', icon: '↔️' },
-  { id: 'bouncy', name: 'Bloco Elástico', icon: '🍄' },
+  { id: 'moving', name: 'Bloco Móvel', icon: '📦' },
+  { id: 'bouncy', name: 'Bloco Elástico', icon: '🟢' },
   { id: 'ice', name: 'Bloco de Gelo', icon: '🧊' },
-  { id: 'enemy', name: 'Inimigo Básico', icon: '👾' },
-  { id: 'enemy_chaser', name: 'Inimigo Perseguidor', icon: '👺' },
-  { id: 'enemy_smart', name: 'Inimigo Inteligente', icon: '🧠' },
-  { id: 'enemy_shooter', name: 'Inimigo Atirador', icon: '🔫' },
+  { id: 'conveyor_left', name: 'Esteira Esq.', icon: '⏪' },
+  { id: 'conveyor_right', name: 'Esteira Dir.', icon: '⏩' },
+  { id: 'trampoline', name: 'Trampolim', icon: '⏫' },
+  { id: 'key', name: 'Chave', icon: '🔑' },
+  { id: 'door', name: 'Porta', icon: '🚪' },
+  { id: 'enemy', name: 'Inimigo Básico', icon: '👿' },
+  { id: 'enemy_chaser', name: 'Inimigo Perseguidor', icon: '😈' },
+  { id: 'enemy_smart', name: 'Inimigo Inteligente', icon: '👽' },
+  { id: 'enemy_shooter', name: 'Inimigo Atirador', icon: '🤖' },
   { id: 'coin', name: 'Moeda', icon: '🪙' },
   { id: 'star', name: 'Estrela', icon: '⭐' },
-  { id: 'spawn', name: 'Spawn Player', icon: '🟢' },
+  { id: 'spawn', name: 'Spawn Player', icon: '🚩' },
   { id: 'flag', name: 'Bandeira Final', icon: '🏁' },
-  { id: 'eraser', name: 'Borracha', icon: '🧹' }
+  { id: 'eraser', name: 'Borracha', icon: '🗑️' }
 ];
 </script>
 

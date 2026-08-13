@@ -408,6 +408,55 @@ defineExpose({ generateJSON, importJSON, shiftAllObjects });
   border: none;
 }
 
+.conveyor_left {
+  background-image: url('../assets/svg/entities/conveyor_left.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
+}
+
+.conveyor_right {
+  background-image: url('../assets/svg/entities/conveyor_right.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
+}
+
+.trampoline {
+  background-image: url('../assets/svg/entities/trampoline.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
+}
+
+.key {
+  background-image: url('../assets/svg/entities/key.svg');
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-color: transparent;
+  border: none;
+  filter: drop-shadow(0 0 4px gold);
+}
+
+.door {
+  background-image: url('../assets/svg/entities/door.svg');
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-color: transparent;
+  border: none;
+}
+
+.spike {
+  background-image: url('../assets/svg/entities/spike.svg');
+  background-size: 32px 32px;
+  background-repeat: repeat;
+  background-color: transparent;
+  border: none;
+}
+
 .portal {
   background-image: url('../assets/svg/entities/portal.svg');
   background-size: 100% 100%;
